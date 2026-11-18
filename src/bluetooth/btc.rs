@@ -82,6 +82,7 @@ fn process_btc_device(
         status: btc_status,
         address: btc_address,
         r#type: BluetoothType::Classic(pnp_instance_id),
+        charging: false,
     })
 }
 

@@ -1,1 +1,10 @@
 /target
+
+# 构建产物与本地运行目录（dist/BlueGauge.toml 含本机蓝牙地址）
+/dist
+
+# 本机工具链配置（含绝对路径，仅适用于当前开发机）
+/.cargo
+
+# 运行期生成的 2.4G 电量缓存
+*.wireless.json

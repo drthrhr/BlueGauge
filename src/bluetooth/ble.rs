@@ -95,6 +95,7 @@ pub async fn process_ble_device(ble_device: &BluetoothLEDevice) -> Result<Blueto
         status,
         address,
         r#type: BluetoothType::LowEnergy,
+        charging: false,
     })
 }
 

@@ -17,17 +17,54 @@ use windows::Devices::Bluetooth::{BluetoothDevice, BluetoothLEDevice};
 pub static BT_INFO_MAP: LazyLock<DashMap<u64, BluetoothInfo>> = LazyLock::new(DashMap::new);
 
 pub async fn init_bluetooth_info() -> Result<()> {
-    let (btc_devices, ble_devices) = find_bluetooth_devices().await?;
-    let bt_devices_info = get_bluetooth_devices_info((&btc_devices, &ble_devices)).await?;
+    // 先恢复 2.4G 设备的上次读数，让休眠设备也能显示
+    let cached_names = crate::bluetooth::hidpp::restore_from_cache();
+
+    // 蓝牙部分失败不应阻止 2.4G 探测：
+    // 纯 2.4G 用户（没有蓝牙硬件/没有配对蓝牙设备）也要能看到电量
+    let bt_devices_info = match find_bluetooth_devices().await {
+        Ok((btc_devices, ble_devices)) => {
+            get_bluetooth_devices_info((&btc_devices, &ble_devices))
+                .await
+                .unwrap_or_default()
+        }
+        Err(e) => {
+            log::warn!("Failed to enumerate Bluetooth devices: {e}");
+            dashmap::DashMap::new()
+        }
+    };
+
+    // 2.4 GHz LIGHTSPEED / Unifying 接收器子设备（实时）
+    let wireless_info = tokio::task::spawn_blocking(crate::bluetooth::hidpp::probe_all_receivers)
+        .await
+        .unwrap_or_default();
 
     let mut config = CONFIG.write().unwrap();
 
-    BT_INFO_MAP.clear();
-
+    // Bluetooth 设备覆盖写入；2.4G 设备已在 restore_from_cache 里就位
     for (addr, i) in bt_devices_info {
         let name = i.name.clone();
         BT_INFO_MAP.insert(addr, i);
         config.device_aliases.entry(name.clone()).or_insert(name);
+    }
+
+    // 缓存里恢复出来的 2.4G 设备也要登记别名，休眠时菜单里才显示友善名称
+    for name in cached_names {
+        config.device_aliases.entry(name.clone()).or_insert(name);
+    }
+
+    if !wireless_info.is_empty() {
+        drop(config);
+        crate::bluetooth::hidpp::sync_to_info_map(&wireless_info);
+        config = CONFIG.write().unwrap();
+
+        // 把 2.4G 设备名也纳入别名表
+        for probe in &wireless_info {
+            for device in &probe.devices {
+                let name = device.name.clone();
+                config.device_aliases.entry(name.clone()).or_insert(name);
+            }
+        }
     }
 
     config.save_toml();
@@ -39,6 +76,13 @@ pub async fn init_bluetooth_info() -> Result<()> {
 pub enum BluetoothType {
     /// Instance ID
     Classic(String),
+    /// 2.4 GHz LIGHTSPEED / Unifying 接收器子设备
+    Wireless {
+        /// 接收器自身的 USB PID（如 G304 X 的 C547）
+        receiver_pid: u16,
+        /// 接收器上的设备索引（1..=6）
+        slot: u8,
+    },
     #[default]
     LowEnergy,
 }
@@ -50,6 +94,8 @@ pub struct BluetoothInfo {
     pub status: bool,
     pub address: u64,
     pub r#type: BluetoothType,
+    /// 是否正在充电（仅 2.4G 接收器设备可能为 true）
+    pub charging: bool,
 }
 
 impl BluetoothInfo {
@@ -67,6 +113,12 @@ impl BluetoothInfo {
 
     pub fn is_ble(&self) -> bool {
         self.r#type.is_low_energy()
+    }
+
+    /// 是否为 2.4 GHz 无线接收器的子设备
+    #[allow(dead_code)]
+    pub fn is_wireless(&self) -> bool {
+        self.r#type.is_wireless()
     }
 }
 

@@ -1,6 +1,7 @@
 use super::{
     ble::watch_ble_devices_async,
     btc::{watch_btc_devices_battery, watch_btc_devices_status_async},
+    hidpp::watch_wireless_devices_async,
     presence::watch_bt_presence_async,
 };
 
@@ -23,7 +24,7 @@ macro_rules! spawn_watch {
 }
 
 pub struct Watcher {
-    watch_handles: Option<[WatchHandle; 4]>,
+    watch_handles: Option<[WatchHandle; 5]>,
     exit_flag: Arc<AtomicBool>,
     restart_flag: Arc<AtomicUsize>,
 }
@@ -57,19 +58,22 @@ impl Watcher {
     }
 
     #[rustfmt::skip]
-    fn watch_loop(&self) -> [WatchHandle; 4] {
+    fn watch_loop(&self) -> [WatchHandle; 5] {
         info!("The watch bluetooth thread is started.");
 
         let watch_ble_handle = spawn_watch!(watch_ble_devices_async, self.exit_flag, self.restart_flag);
         let watch_btc_battery_handle = spawn_watch!(watch_btc_devices_battery, self.exit_flag, self.restart_flag);
         let watch_btc_status_handle = spawn_watch!(watch_btc_devices_status_async, self.exit_flag, self.restart_flag);
         let watch_bt_presence_handle = spawn_watch!(watch_bt_presence_async, self.exit_flag, self.restart_flag);
+        // 2.4 GHz LIGHTSPEED / Unifying 接收器子设备
+        let watch_wireless_handle = spawn_watch!(watch_wireless_devices_async, self.exit_flag, self.restart_flag);
 
         [
             watch_ble_handle,
             watch_btc_battery_handle,
             watch_btc_status_handle,
             watch_bt_presence_handle,
+            watch_wireless_handle,
         ]
     }
 }

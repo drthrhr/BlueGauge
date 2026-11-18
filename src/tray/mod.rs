@@ -1,3 +1,4 @@
+pub mod compat;
 pub mod icon;
 pub mod menu;
 
@@ -90,10 +91,16 @@ pub fn convert_tray_info() -> String {
                 };
                 let battery = info.battery;
                 let status_icon = if info.status { "🟢" } else { "🔴" };
-                let info = if should_prefix_battery {
-                    format!("{status_icon}{battery}% - {name}")
+                // 充电中的 2.4G 设备额外标注
+                let battery_text = if info.charging {
+                    format!("{battery}%⚡")
                 } else {
-                    format!("{status_icon}{name} - {battery}%")
+                    format!("{battery}%")
+                };
+                let info = if should_prefix_battery {
+                    format!("{status_icon}{battery_text} - {name}")
+                } else {
+                    format!("{status_icon}{name} - {battery_text}")
                 };
                 Some(info)
             } else {

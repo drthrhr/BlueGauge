@@ -21,6 +21,7 @@ use crate::notify::{NotifyEvent, notify};
 use crate::single_instance::SingleInstance;
 use crate::theme::ThemeWatcher;
 use crate::tray::{
+    compat::TrayIconMenuState,
     convert_tray_info, create_tray, create_tray_icon,
     menu::{
         MenuGroup, about,
@@ -53,6 +54,11 @@ pub static PROXY: OnceLock<EventLoopProxy<UserEvent>> = OnceLock::new();
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    // 诊断子命令：不启动托盘，直接扫描 2.4G 接收器
+    if std::env::args().any(|a| a == "--probe") {
+        std::process::exit(crate::bluetooth::hidpp::probe_cli::run());
+    }
+
     let _single_instance = SingleInstance::new()?;
 
     std::panic::set_hook(Box::new(|info| {

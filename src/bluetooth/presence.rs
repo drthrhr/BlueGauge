@@ -76,6 +76,7 @@ async fn check_presence_async(
                         status,
                         address,
                         r#type: BluetoothType::Classic(instance_id),
+                        charging: false,
                     })
                 };
                 match process_btc_device(&btc_device).await {
@@ -104,6 +105,8 @@ async fn check_presence_async(
                     let device = BluetoothDevice::FromIdAsync(&id)?.await?;
                     device.BluetoothAddress()?
                 }
+                // 2.4G 接收器设备不走系统蓝牙 presence 通道
+                BluetoothType::Wireless { .. } => return Ok(()),
             };
             let remove_device_info = BluetoothInfo {
                 address: remove_device_address,
