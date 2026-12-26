@@ -8,7 +8,7 @@ use super::tray::{
 };
 use crate::{
     bluetooth::info::BT_INFO_MAP,
-    config::{CONFIG, TrayIconStyle},
+    config::CONFIG,
 };
 
 use anyhow::{Result, anyhow};
@@ -31,8 +31,8 @@ pub fn create_tray_icon() -> Option<tray_icon::Icon> {
                 .ok()
         })
         .or_else(|| {
-            // 载入图标失败时，需更新配置中的图标样式，注意要在创建菜单之前
-            CONFIG.write().unwrap().tray_options.tray_icon_style = TrayIconStyle::App;
+            // 设备数据尚未就绪（如接收器休眠、蓝牙未连接）时先用软件图标占位，
+            // 不要永久改写用户选定的图标样式——等设备数据到达后会自动恢复。
             load_app_icon().ok()
         })
 }

@@ -12,7 +12,12 @@ use crate::bluetooth::{
     info::{BT_INFO_MAP, BluetoothType},
 };
 
+use std::sync::Mutex;
+
 const RECEIVER_PID: u16 = 0xC547;
+
+/// 这些测试共享进程级全局表 `BT_INFO_MAP`，必须串行执行。
+static TEST_LOCK: Mutex<()> = Mutex::new(());
 
 fn stable_id(slot: u8) -> u64 {
     WirelessDevice::stable_id_for(RECEIVER_PID, slot)
@@ -25,6 +30,7 @@ fn clear() {
 /// 在线设备应写入 BT_INFO_MAP，并带正确的类型与电量
 #[test]
 fn online_device_is_recorded() {
+    let _guard = TEST_LOCK.lock().unwrap();
     clear();
 
     let devices = vec![WirelessDevice {
@@ -55,6 +61,7 @@ fn online_device_is_recorded() {
 /// 休眠设备保留最后读数，但状态标记为断开
 #[test]
 fn sleeping_device_keeps_last_reading() {
+    let _guard = TEST_LOCK.lock().unwrap();
     clear();
 
     // 先在线读到 67%
@@ -77,6 +84,7 @@ fn sleeping_device_keeps_last_reading() {
 /// 缓存里的读数能在启动时恢复出来（且不谎报为在线）
 #[test]
 fn cache_restores_without_claiming_online() {
+    let _guard = TEST_LOCK.lock().unwrap();
     clear();
 
     let id = stable_id(2);

@@ -1,6 +1,7 @@
 use super::{MenuGroup, item::*, registry::MenuItemMeta};
 use crate::{
     PROXY, UserEvent,
+    bluetooth::info::BT_INFO_MAP,
     config::{CONFIG, CONFIG_PATH, TrayIconStyle},
     startup::set_startup,
 };
@@ -208,13 +209,22 @@ pub fn handle_menu_event(return_menu_meta: &MenuItemMeta<MenuGroup>) -> Result<(
                 }
                 MenuGroup::RadioTrayIconStyle => {
                     let tray_icon_style = &config.tray_options.tray_icon_style;
+                    let color_scheme = tray_icon_style.get_theme();
 
-                    let Some(address) = tray_icon_style.get_address() else {
-                        // 若为App图标，即为无勾选设备，则返回
+                    // 当前是 App 样式时没有绑定地址；此时用户直接选图标样式
+                    // （例如垂直电量），自动绑定到一个可用设备，否则会一直停在软件图标。
+                    let address = tray_icon_style.get_address().or_else(|| {
+                        BT_INFO_MAP
+                            .iter()
+                            .filter(|entry| entry.status)
+                            .min_by_key(|entry| entry.battery)
+                            .or_else(|| BT_INFO_MAP.iter().next())
+                            .map(|entry| *entry.key())
+                    });
+
+                    let Some(address) = address else {
                         return Ok(());
                     };
-
-                    let color_scheme = tray_icon_style.get_theme();
 
                     match return_menu_action {
                         MenuAction::TrayIconStyleApp => {
